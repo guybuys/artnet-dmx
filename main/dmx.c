@@ -56,13 +56,13 @@ static void dmx_task(void *arg)
         artnet_rx_info_t info;
         artnet_copy_slots(slots, &info);
         bool now_live = info.has_frame && info.age_us >= 0 && info.age_us < ARTNET_HOLD_US;
-        if (!now_live) {
+        if (!info.has_frame) {
             memset(slots, 0, sizeof(slots));
         }
         if (now_live != live) {
             live = now_live;
             gpio_set_level(BOARD_LED_DMX, live ? 1 : 0);
-            ESP_LOGI(TAG, "%s", live ? "DMX live" : "DMX blackout");
+            ESP_LOGI(TAG, "%s", live ? "DMX live" : (info.has_frame ? "DMX holding" : "DMX blackout"));
         }
         dmx_send_frame(slots);
     }

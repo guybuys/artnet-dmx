@@ -2,7 +2,7 @@
 
 Art-Net to DMX512 node for one universe. It runs on the ELAN ESP32-S3 board: W5500 Ethernet in, SP3072E RS485 out. QLC+ is the intended controller.
 
-The node answers `ArtPoll`, so it shows up in an Art-Net node list. It outputs the `ArtDmx` stream for its configured universe and ignores the others. The latest packet wins. One second without `ArtDmx` and the output goes to zero.
+The node answers `ArtPoll`, so it shows up in an Art-Net node list. It outputs the `ArtDmx` stream for its configured universe and ignores the others. The latest packet wins. When the stream stops, the last frame stays on the DMX output until the next packet or a power cycle. The green LED still goes out after one second without `ArtDmx`.
 
 Wi-Fi is compiled out. The node uses DHCP. The universe is stored in NVS and survives a reboot. The default universe is 0.
 
@@ -26,7 +26,7 @@ Active high. GPIO 38 and 39 are driven low so those lamps stay dark.
 | LED | Meaning |
 | --- | --- |
 | Orange (GPIO 37) | Ethernet link. Steady on while the cable has link. |
-| Green (GPIO 36) | Art-Net activity. On while `ArtDmx` for this universe arrived within the last second. |
+| Green (GPIO 36) | Art-Net activity. On while `ArtDmx` for this universe arrived within the last second. The last DMX frame stays up after it goes out. |
 
 Green is much brighter than orange, so activity is on green and the steady link lamp is orange.
 
@@ -82,9 +82,43 @@ Then drive one channel for ten seconds. Channel numbers are 1–512. Level is 0�
 python3 tools/artnet_probe.py --bind 192.168.1.20 --dest 192.168.1.50 --channel 1 --level 200 --seconds 10
 ```
 
-During those ten seconds the green LED stays on and the monitor prints `DMX live`. About a second after the probe stops, the monitor prints `DMX blackout` and the green LED goes out. A dimmer patched to channel 1 should follow the level.
+During those ten seconds the green LED stays on and the monitor prints `DMX live`. About a second after the probe stops, the monitor prints `DMX holding` and the green LED goes out. The dimmer stays at the last level until the board loses power.
 
 Replace the example addresses with the Mac and the board. `--dest` may be the node's IP or the subnet broadcast.
+
+## Desk
+
+`tools/artnet_desk.py` is a small controller for the same node: four dimmer faders, three 6-channel RGB spots, a cue list, and an OSC input from another program on this computer. It uses only the Python standard library.
+
+```bash
+python3 tools/artnet_desk.py --bind 192.168.1.20
+python3 tools/artnet_desk.py --bind 192.168.1.20 --dest 192.168.1.50
+```
+
+`--bind` selects the Ethernet adapter, as with the probe. Leave `--dest` as the broadcast address to discover the node, or set it to the node IP. The desk sends from an ephemeral UDP port, so it does not occupy port 6454. It keeps streaming ArtDmx while it can reach the node. After the stream stops, the node holds the last frame.
+
+The faders follow this layout. On each spot the first channel after red, green, and blue is the fixture master. It starts at 255, which is full open with no strobe. Values 191–254 set the strobe speed. Blackout returns each master to 255 and clears the other channels.
+
+| Channels | Control |
+| --- | --- |
+| 1–4 | dimmers |
+| 5–7, 11–13, 17–19 | spot 1, 2, and 3, red / green / blue |
+| 8, 14, 20 | master of each spot |
+| 9–10, 15–16, 21–22 | two remaining specials on each spot |
+
+The status line shows the node short name and IP while ArtPollReply packets arrive, and `no reply` when they stop. Incoming OSC is listed at the bottom. The desk listens on `127.0.0.1` port 9000 (`--osc-port` changes it). A float from 0 to 1 is scaled to 0–255. Any other number is used as a DMX level.
+
+```text
+/dimmer/1
+/spot/1/red          /spot/1/green    /spot/1/blue
+/spot/1/master       /spot/3/special/2
+/dmx/12
+/cue 3               /cue/3           /program 3
+/cue/store 3
+/blackout
+```
+
+Store writes the current 512 levels to `tools/cues.json`. That file is local and is not part of the repository. Recall from the window or from `/cue` replaces the output in one step.
 
 ## QLC+
 

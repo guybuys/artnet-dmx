@@ -6,3 +6,5 @@ dependencies.lock
 .cache/
 __pycache__/
 *.pyc
+tools/cues.json
+tools/cues.json.tmp

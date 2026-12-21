@@ -14,7 +14,7 @@ extern "C" {
 
 #define ARTNET_SLOTS     512
 #define ARTNET_PORT      6454
-/** Keep the last ArtDmx frame this long, then the DMX output goes to zero. */
+/** ArtDmx newer than this is "live" for the activity LED. The DMX output keeps the last frame. */
 #define ARTNET_HOLD_US   1000000
 
 typedef struct {

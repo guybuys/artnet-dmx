@@ -46,7 +46,7 @@ static int cmd_status(int argc, char **argv)
         printf("dmx: live\n");
     } else {
         printf("last artdmx: %lld ms\n", (long long)(rx.age_us / 1000));
-        printf("dmx: blackout\n");
+        printf("dmx: holding\n");
     }
     printf("dmx frames: %lu\n", (unsigned long)dmx_frames_sent());
     return 0;
